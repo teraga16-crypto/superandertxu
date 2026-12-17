@@ -1,5 +1,5 @@
 // Service worker: funciona sin conexión y muestra los avisos.
-const CACHE = 'sa-v3';
+const CACHE = 'sa-v4';
 const SHELL = ['./', 'index.html', 'app.js', 'core.js', 'store.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'];
 
 self.addEventListener('install', (e) => {
@@ -13,12 +13,16 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  const isPage = e.request.mode === 'navigate';
+  const net = isPage ? fetch(e.request) : fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' });
   e.respondWith(
-    fetch(e.request, { cache: 'no-cache' }).then((r) => {
-      const copy = r.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+    net.then((r) => {
+      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(isPage ? './' : e.request, copy)).catch(() => {}); }
       return r;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
+    }).catch(async () => {
+      const hit = (await caches.match(e.request, { ignoreSearch: true })) || (isPage ? await caches.match('./') : null);
+      return hit || Response.error();
+    })
   );
 });
 

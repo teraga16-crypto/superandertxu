@@ -141,12 +141,43 @@ textarea{width:100%;border:0;background:transparent;padding:12px 0;outline:none;
 .pad button.x{background:transparent;box-shadow:none;font-size:17px;color:var(--muted)}
 .err{color:var(--danger);min-height:20px;font-weight:600;text-align:center}
 .banner{background:color-mix(in srgb,var(--accent) 12%,var(--card));border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+.boot{min-height:85vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:var(--muted);max-width:420px;margin:0 auto}
+.boot img{width:84px;height:84px;border-radius:20px}
+.boot b{color:var(--ink);font-size:18px}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:40;animation:fade .2s;max-width:90vw;text-align:center}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div class="boot" id="boot"><img src="icon-192.png?v=4" alt=""><div>Cargando…</div></div></div>
+<script>
+// Si la app no arranca, explicar por qué y ofrecer soluciones (funciona aunque falle todo lo demás).
+(function () {
+  var errs = [];
+  function note(m) { if (m && errs.indexOf(m) < 0) errs.push(String(m).slice(0, 300)); }
+  window.addEventListener('error', function (e) { note(e.message || (e.target && e.target.src ? 'No se pudo cargar ' + e.target.src : '')); }, true);
+  window.addEventListener('unhandledrejection', function (e) { note(e.reason && (e.reason.message || e.reason)); });
+  window.saRepair = function () {
+    var gone = false;
+    var done = function () { if (!gone) { gone = true; location.reload(); } };
+    setTimeout(done, 1500);
+    var jobs = [];
+    if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    Promise.all(jobs).then(done, done);
+  };
+  setTimeout(function () {
+    if (window.saStarted) return;
+    var b = document.getElementById('boot');
+    if (!b) return;
+    b.innerHTML = '<div style="font-size:40px">😕</div><b>La app no ha podido abrirse</b>' +
+      '<div class="note">Comprueba que tienes internet y pulsa «Reintentar». Si sigue igual, pulsa «Reparar la app»: vuelve a descargarla sin borrar vuestros datos.</div>' +
+      '<button class="btn" onclick="location.reload()">Reintentar</button>' +
+      '<button class="btn ghost" onclick="saRepair()">Reparar la app</button>' +
+      '<div class="note" style="word-break:break-word">Detalle: ' + (errs.length ? errs.join(' · ').replace(/</g, '&lt;') : 'tarda demasiado en cargar') + '</div>';
+  }, 10000);
+})();
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

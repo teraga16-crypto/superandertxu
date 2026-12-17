@@ -41,16 +41,17 @@ function toast(msg) {
 }
 
 // ---------- Arranque ----------
-export const VERSION = '6';
+export const VERSION = '7';
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
     r.update().catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
   }).catch(() => {});
-  // Cuando llega una versión nueva, recargar una vez para usarla.
-  let reloaded = false;
+  // Cuando llega una versión nueva, recargar una vez para usarla
+  // (no en la primera instalación ni mientras se escribe el PIN o se edita algo).
+  let reloaded = !navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloaded || document.querySelector('.backdrop')) return;
+    if (reloaded || document.querySelector('.backdrop') || document.querySelector('.pad')) return;
     reloaded = true;
     location.reload();
   });
@@ -81,7 +82,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
 
 // ---------- Render principal ----------
 function render() {
-  if (S.user === undefined) { $app.innerHTML = ''; return; }
+  if (S.user === undefined) return; // sigue la pantalla de «Cargando…»
+  window.saStarted = true;
   if (!S.user) return renderPin();
   const scroll = window.scrollY;
   $app.innerHTML = `
